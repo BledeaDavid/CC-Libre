@@ -1,0 +1,15 @@
+# =====================================================================
+#  Profil Oracle XE (remplace la base MariaDB par défaut)
+#    Base locale de test : docker compose up -d oracle
+#    Lancement           : mvnw spring-boot:run -Dspring-boot.run.profiles=oracle
+#  Les valeurs peuvent être surchargées par variables d'environnement.
+# =====================================================================
+spring:
+  datasource:
+    url: ${CABINET_DB_URL:jdbc:oracle:thin:@//localhost:1521/XEPDB1}
+    username: ${CABINET_DB_USERNAME:cabinet}
+    password: ${CABINET_DB_PASSWORD:cabinet}
+  jpa:
+    hibernate:
+      # Schéma créé / mis à jour par Hibernate ; les données sont conservées entre deux démarrages
+      ddl-auto: update

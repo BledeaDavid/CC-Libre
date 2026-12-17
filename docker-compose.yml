@@ -1,0 +1,69 @@
+# =====================================================================
+#  Infrastructure de développement de l'API Cabinet médical
+#
+#  MariaDB   : docker compose up -d mariadb       (base de l'application)
+#              puis  mvnw spring-boot:run
+#  Oracle XE : docker compose up -d oracle      (premier démarrage : 1 à 2 minutes)
+#              puis  mvnw spring-boot:run -Dspring-boot.run.profiles=oracle
+#  SonarQube : docker compose up -d sonarqube   -> http://localhost:9000 (admin / admin)
+#
+#  Les identifiants ci-dessous sont ceux attendus par défaut par la configuration
+#  (application.yml, application-oracle.yml) : réservés au développement.
+# =====================================================================
+services:
+
+  mariadb:
+    image: mariadb:11.4
+    container_name: cabinet-mariadb
+    environment:
+      MARIADB_DATABASE: cabinet
+      MARIADB_USER: cabinet
+      MARIADB_PASSWORD: cabinet
+      MARIADB_ROOT_PASSWORD: root
+    ports:
+      - "3306:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  oracle:
+    image: gvenzl/oracle-xe:21-slim
+    container_name: cabinet-oracle
+    environment:
+      ORACLE_PASSWORD: oracle
+      # Utilisateur applicatif créé dans la base enfichable XEPDB1
+      APP_USER: cabinet
+      APP_USER_PASSWORD: cabinet
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  sonarqube:
+    image: sonarqube:community
+    container_name: cabinet-sonarqube
+    environment:
+      # Instance mono-nœud de développement
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonarqube-data:/opt/sonarqube/data
+      - sonarqube-extensions:/opt/sonarqube/extensions
+      - sonarqube-logs:/opt/sonarqube/logs
+
+volumes:
+  mariadb-data:
+  oracle-data:
+  sonarqube-data:
+  sonarqube-extensions:
+  sonarqube-logs:

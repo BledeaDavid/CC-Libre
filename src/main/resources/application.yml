@@ -1,0 +1,111 @@
+# =====================================================================
+#  API Cabinet médical - configuration commune
+#
+#  Base de données : MariaDB (base locale : docker compose up -d mariadb).
+#  Changer de base = activer un profil, sans modifier le code :
+#    Oracle XE : mvnw spring-boot:run -Dspring-boot.run.profiles=oracle
+#  La connexion peut être surchargée par variables d'environnement (CABINET_DB_*).
+# =====================================================================
+spring:
+  application:
+    name: cabinet-medical-api
+  datasource:
+    url: ${CABINET_DB_URL:jdbc:mariadb://localhost:3306/cabinet}
+    username: ${CABINET_DB_USERNAME:cabinet}
+    password: ${CABINET_DB_PASSWORD:cabinet}
+  jpa:
+    # Les entités ne sortent jamais de la couche service (DTO) : pas de session ouverte dans la vue
+    open-in-view: false
+    hibernate:
+      # Schéma créé / mis à jour par Hibernate ; les données sont conservées entre deux démarrages
+      ddl-auto: update
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+  data:
+    web:
+      pageable:
+        max-page-size: 100
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  info:
+    env:
+      enabled: true
+
+info:
+  application:
+    nom: ${spring.application.name}
+    # Version du pom.xml, injectée à la construction (filtrage des ressources Maven)
+    version: "@project.version@"
+    description: API REST de gestion des consultations d'un cabinet médical
+
+springdoc:
+  # Documentation activée explicitement (à désactiver en production si l'API n'est pas publique)
+  api-docs:
+    enabled: true
+    path: /v3/api-docs
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    operations-sorter: method
+    tags-sorter: alpha
+    persist-authorization: true
+  default-produces-media-type: application/json
+  override-with-generic-response: false
+
+logging:
+  file:
+    name: logs/cabinet-medical-api.log
+  logback:
+    rollingpolicy:
+      max-file-size: 10MB
+      max-history: 7
+  pattern:
+    # Ajoute l'identifiant de corrélation de la requête à chaque ligne de log
+    level: "%5p [%X{requestId:-}]"
+  level:
+    root: INFO
+    fr.cabinetmedical.api: INFO
+
+app:
+  security:
+    jwt:
+      # Secret HMAC-SHA256 encodé en Base64 (au moins 256 bits).
+      # Vide : une clé aléatoire est générée au démarrage (jetons invalidés au redémarrage).
+      secret: ${CABINET_JWT_SECRET:}
+      duree: 1h
+      emetteur: cabinet-medical-api
+  cors:
+    origines-autorisees:
+      - http://localhost:3000
+      - http://localhost:4200
+      - http://localhost:5173
+  documents:
+    # Documents joints enregistrés en base de données ; taille maximale : spring.servlet.multipart
+    types-autorises:
+      - application/pdf
+      - image/png
+      - image/jpeg
+      - text/plain
+  initialisation:
+    # Jeu de données de démonstration (patients, médecins, médicaments, consultations)
+    donnees-demo: true
+    # Comptes créés au démarrage s'ils n'existent pas (mots de passe surchargeables par variables d'environnement)
+    comptes:
+      - login: admin
+        mot-de-passe: ${CABINET_ADMIN_PASSWORD:admin123}
+        role: ADMIN
+      - login: medecin
+        mot-de-passe: ${CABINET_MEDECIN_PASSWORD:medecin123}
+        role: MEDECIN
+      - login: secretaire
+        mot-de-passe: ${CABINET_SECRETAIRE_PASSWORD:secretaire123}
+        role: SECRETAIRE

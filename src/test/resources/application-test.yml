@@ -1,0 +1,40 @@
+# =====================================================================
+#  Profil « test » (activé par @ActiveProfiles("test") sur les tests Spring)
+#  - base H2 en mémoire propre à chaque contexte Spring, à la place de MariaDB : les tests
+#    s'exécutent sans serveur de base de données ;
+#  - secret JWT et comptes fixes, indépendants des variables d'environnement ;
+#  - pas de données de démonstration (chaque test crée ses données) ni de fichier de log.
+# =====================================================================
+spring:
+  datasource:
+    url: jdbc:h2:mem:cabinet-tests-${random.uuid};DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+
+logging:
+  file:
+    name: ""
+  level:
+    fr.cabinetmedical.api: WARN
+
+app:
+  security:
+    jwt:
+      # Secret réservé aux tests (32 octets encodés en Base64)
+      secret: dGVzdHMtY2FiaW5ldC1tZWRpY2FsLWFwaS1zZWNyZXQtMzItb2N0ZXRz
+      duree: 15m
+  initialisation:
+    donnees-demo: false
+    comptes:
+      - login: admin
+        mot-de-passe: admin-test
+        role: ADMIN
+      - login: medecin
+        mot-de-passe: medecin-test
+        role: MEDECIN
+      - login: secretaire
+        mot-de-passe: secretaire-test
+        role: SECRETAIRE

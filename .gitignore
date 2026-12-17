@@ -1,0 +1,21 @@
+# Build et analyse SonarQube
+target/
+.sonar/
+
+# Données et journaux produits à l'exécution
+logs/
+data/
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.factorypath
+
+# Système
+.DS_Store
+Thumbs.db

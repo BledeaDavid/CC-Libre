@@ -1,0 +1,219 @@
+# =====================================================================
+#  Démonstration de l'API Cabinet médical
+#
+#  Extension VS Code « REST Client » (humao.rest-client) : cliquer sur
+#  « Send Request » au-dessus de chaque requête, dans l'ordre.
+#  Prérequis : application démarrée avec les données de démonstration
+#  (profil par défaut) : mvnw spring-boot:run
+# =====================================================================
+
+@base = http://localhost:8080
+
+### 1. Connexion de la secrétaire : obtention d'un jeton JWT
+# @name connexionSecretaire
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{
+  "login": "secretaire",
+  "motDePasse": "secretaire123"
+}
+
+### 2. Connexion du médecin
+# @name connexionMedecin
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{
+  "login": "medecin",
+  "motDePasse": "medecin123"
+}
+
+###
+@secretaire = Bearer {{connexionSecretaire.response.body.$.accessToken}}
+@medecin = Bearer {{connexionMedecin.response.body.$.accessToken}}
+
+### 3. Mauvais mot de passe : 401 (message volontairement générique)
+POST {{base}}/api/auth/login
+Content-Type: application/json
+
+{
+  "login": "medecin",
+  "motDePasse": "erreur"
+}
+
+### 4. Utilisateur connecté (contenu du jeton)
+GET {{base}}/api/auth/me
+Authorization: {{medecin}}
+
+### 5. Sans jeton : 401 au format Problem Details
+GET {{base}}/api/patients
+
+### 6. Patients : liste paginée et triée par nom
+GET {{base}}/api/patients?page=0&size=5&sort=nom,asc
+Authorization: {{secretaire}}
+
+### 7. Patients : recherche par nom (insensible à la casse)
+GET {{base}}/api/patients?recherche=DUPONT
+Authorization: {{secretaire}}
+
+### 8. Patients : recherche par n° de sécurité sociale saisi avec des espaces (« 1 85 05 »)
+GET {{base}}/api/patients?recherche=1%2085%2005
+Authorization: {{secretaire}}
+
+### 9. Médecins : recherche par matricule, triés par matricule
+GET {{base}}/api/medecins?recherche=med00&sort=matricule
+Authorization: {{secretaire}}
+
+### 10. Consultations d'un patient, de la plus récente à la plus ancienne
+GET {{base}}/api/patients/185057512345623/consultations?page=0&size=5
+Authorization: {{secretaire}}
+
+### 11. Médicaments prescrits lors de la consultation n°1 (personnel médical)
+GET {{base}}/api/consultations/1/prescriptions
+Authorization: {{medecin}}
+
+### 12. ... refusé à la secrétaire : 403
+GET {{base}}/api/consultations/1/prescriptions
+Authorization: {{secretaire}}
+
+### 13. Programmer une consultation dans 7 jours à 10 h : 201 + en-tête Location
+# @name programmer
+POST {{base}}/api/consultations
+Authorization: {{secretaire}}
+Content-Type: application/json
+
+{
+  "dateConsultation": "{{$localDatetime 'YYYY-MM-DD' 7 d}}T10:00:00",
+  "numeroSecuriteSociale": "279036912345687",
+  "matriculeMedecin": "MED002"
+}
+
+###
+@numero = {{programmer.response.body.$.numero}}
+
+### 14. Même médecin, même créneau : 409 Conflit
+POST {{base}}/api/consultations
+Authorization: {{secretaire}}
+Content-Type: application/json
+
+{
+  "dateConsultation": "{{$localDatetime 'YYYY-MM-DD' 7 d}}T10:00:00",
+  "numeroSecuriteSociale": "185057512345623",
+  "matriculeMedecin": "MED002"
+}
+
+### 15. Date passée : 422 Règle métier non respectée
+POST {{base}}/api/consultations
+Authorization: {{secretaire}}
+Content-Type: application/json
+
+{
+  "dateConsultation": "2020-01-15T10:00:00",
+  "numeroSecuriteSociale": "185057512345623",
+  "matriculeMedecin": "MED001"
+}
+
+### 16. Données manquantes : 400 avec le détail par champ
+POST {{base}}/api/consultations
+Authorization: {{secretaire}}
+Content-Type: application/json
+
+{
+  "matriculeMedecin": ""
+}
+
+### 17. Modifier la consultation programmée (nouvelle date, autre médecin)
+PUT {{base}}/api/consultations/{{numero}}
+Authorization: {{secretaire}}
+Content-Type: application/json
+
+{
+  "dateConsultation": "{{$localDatetime 'YYYY-MM-DD' 8 d}}T14:30:00",
+  "numeroSecuriteSociale": "279036912345687",
+  "matriculeMedecin": "MED001"
+}
+
+### 18. Une consultation passée ne peut plus être modifiée : 409
+PUT {{base}}/api/consultations/1
+Authorization: {{secretaire}}
+Content-Type: application/json
+
+{
+  "dateConsultation": "{{$localDatetime 'YYYY-MM-DD' 9 d}}T09:00:00",
+  "numeroSecuriteSociale": "185057512345623",
+  "matriculeMedecin": "MED001"
+}
+
+### 19. Créer la prescription de la consultation : 201 + en-tête Location
+POST {{base}}/api/consultations/{{numero}}/prescriptions
+Authorization: {{medecin}}
+Content-Type: application/json
+
+{
+  "medicaments": [
+    { "codeMedicament": "PARA1000", "nombrePrises": 3 }
+  ]
+}
+
+### 20. La consultation a déjà une prescription : 409 (il faut la modifier)
+POST {{base}}/api/consultations/{{numero}}/prescriptions
+Authorization: {{medecin}}
+Content-Type: application/json
+
+{
+  "medicaments": [
+    { "codeMedicament": "CETI10", "nombrePrises": 1 }
+  ]
+}
+
+### 21. Modifier la prescription (ajout / mise à jour / retrait)
+PUT {{base}}/api/consultations/{{numero}}/prescriptions
+Authorization: {{medecin}}
+Content-Type: application/json
+
+{
+  "medicaments": [
+    { "codeMedicament": "PARA1000", "nombrePrises": 2 },
+    { "codeMedicament": "CETI10", "nombrePrises": 1 }
+  ]
+}
+
+### 22. Médicament inconnu : 404
+PUT {{base}}/api/consultations/{{numero}}/prescriptions
+Authorization: {{medecin}}
+Content-Type: application/json
+
+{
+  "medicaments": [
+    { "codeMedicament": "INCONNU", "nombrePrises": 1 }
+  ]
+}
+
+### 23. Joindre un document à la consultation (multipart, partie « fichier »)
+# @name joindre
+POST {{base}}/api/consultations/{{numero}}/documents
+Authorization: {{medecin}}
+Content-Type: multipart/form-data; boundary=FrontiereCabinet
+
+--FrontiereCabinet
+Content-Disposition: form-data; name="fichier"; filename="compte-rendu.txt"
+Content-Type: text/plain
+
+< ./compte-rendu.txt
+--FrontiereCabinet--
+
+### 24. Lister les documents de la consultation
+GET {{base}}/api/consultations/{{numero}}/documents
+Authorization: {{medecin}}
+
+### 25. Télécharger le document joint
+GET {{base}}/api/consultations/{{numero}}/documents/{{joindre.response.body.$.id}}
+Authorization: {{medecin}}
+
+### 26. Annuler la consultation programmée : 204 (documents et prescription supprimés)
+DELETE {{base}}/api/consultations/{{numero}}
+Authorization: {{secretaire}}
+
+### 27. Supervision : état de santé (public)
+GET {{base}}/actuator/health
